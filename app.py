@@ -23,7 +23,7 @@ from modules.data_loader import load_dataset
 from modules.errors import DatasetLoadError
 from modules.error_detector import detect_errors
 from modules.profiler import profile_dataset
-from modules.repair_engine import repair_dataset
+from modules.repair_engine import repair_dataset, replaced_values
 
 st.set_page_config(
     page_title="AI Data Pipeline Auto-Repair",
@@ -179,6 +179,11 @@ def main() -> None:
 
     st.divider()
     st.header("5. Repair & export", anchor=False)
+    for column, values in replaced_values(df).items():
+        st.warning(
+            f"Repair will treat `{column}` as numbers and replace {len(values)} text value(s) "
+            f"with the median, for example: {', '.join(sorted(set(values))[:5])}"
+        )
     if st.button("Run auto-repair", type="primary"):
         with st.status("Running repair pipeline…", expanded=True) as status:
             status.write("Coercing mostly-numeric text columns to numbers…")

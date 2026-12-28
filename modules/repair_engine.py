@@ -2,26 +2,52 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import Dict, List
 
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 
-def is_flag_column(s: pd.Series) -> bool:
-    """True/False or 0/1 column: a rare value is information, not an outlier."""
-    return bool(pd.to_numeric(s, errors="coerce").dropna().isin([0, 1]).all())
+# Share of the filled cells that must parse before a text column is treated as
+# numbers. The rest are replaced, and the app lists them before repair.
+NUMERIC_SHARE = 0.8
+# A column with this few distinct values is a flag, code or small count: its
+# rare values are information, not measurement errors.
+MAX_DISCRETE_VALUES = 10
+
+
+def is_mostly_numeric(s: pd.Series) -> bool:
+    filled = int(s.notna().sum())
+    return filled > 0 and pd.to_numeric(s, errors="coerce").notna().sum() >= NUMERIC_SHARE * filled
+
+
+def outlier_columns(df: pd.DataFrame) -> List[str]:
+    """Columns checked for |z| > 3, by both detection and repair."""
+    return [
+        c for c in df.columns
+        if is_mostly_numeric(df[c])
+        and pd.to_numeric(df[c], errors="coerce").nunique() > MAX_DISCRETE_VALUES
+    ]
+
+
+def replaced_values(df: pd.DataFrame) -> Dict[str, List[str]]:
+    """Text that repair will overwrite, per column, because the column is converted to numbers."""
+    lost: Dict[str, List[str]] = {}
+    for col in df.columns:
+        if not pd.api.types.is_numeric_dtype(df[col]) and is_mostly_numeric(df[col]):
+            bad = df[col].notna() & pd.to_numeric(df[col], errors="coerce").isna()
+            if bad.any():
+                lost[str(col)] = [str(v) for v in df.loc[bad, col]]
+    return lost
 
 
 def _coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     for col in out.columns:
         if out[col].dtype == object or pd.api.types.is_string_dtype(out[col]):
-            coerced = pd.to_numeric(out[col], errors="coerce")
-            # Values that do not parse are lost, so numbers must be the majority
-            if coerced.notna().sum() > 0.5 * out[col].notna().sum():
-                out[col] = coerced
+            if is_mostly_numeric(out[col]):
+                out[col] = pd.to_numeric(out[col], errors="coerce")
     return out
 
 
@@ -47,10 +73,7 @@ def _fill_missing(df: pd.DataFrame) -> pd.DataFrame:
 
 def _drop_outlier_rows(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
-    numeric_cols: List[str] = [
-        c for c in out.columns
-        if pd.api.types.is_numeric_dtype(out[c]) and not is_flag_column(out[c])
-    ]
+    numeric_cols = outlier_columns(out)
     if not numeric_cols or len(out) < 2:
         return out
     sub = out[numeric_cols].copy()

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
-from modules.repair_engine import is_flag_column
+from modules.repair_engine import outlier_columns
 
 
 def _numeric_coerced_series(s: pd.Series) -> pd.Series:
@@ -99,17 +99,7 @@ def _detect_errors_core(df: pd.DataFrame) -> Dict[str, Any]:
     mixed_cols = _mixed_type_columns(df)
     dtype_issue_cols = _incorrect_datatype_columns(df)
 
-    # Numeric columns for z-score: already numeric or successfully coercible majority
-    numeric_cols: List[str] = []
-    for c in df.columns:
-        if pd.api.types.is_numeric_dtype(df[c]):
-            numeric_cols.append(str(c))
-        else:
-            coerced = _numeric_coerced_series(df[c])
-            if coerced.notna().sum() >= max(1, int(0.5 * len(df))):
-                numeric_cols.append(str(c))
-
-    numeric_cols = [c for c in numeric_cols if not is_flag_column(df[c])]
+    numeric_cols: List[str] = outlier_columns(df)
 
     outlier_mask = _outlier_row_mask(df, numeric_cols)
     outlier_rows = int(outlier_mask.sum())
