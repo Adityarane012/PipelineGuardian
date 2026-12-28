@@ -31,6 +31,12 @@ streamlit run app.py
 
 Then open the URL shown in the terminal (typically `http://localhost:8501`).
 
+## Tests
+
+```bash
+python -m unittest
+```
+
 ## Example demo steps for judges
 
 1. Start the app with `streamlit run app.py`.
