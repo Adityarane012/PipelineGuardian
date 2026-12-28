@@ -14,7 +14,8 @@ def _coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
     for col in out.columns:
         if out[col].dtype == object or pd.api.types.is_string_dtype(out[col]):
             coerced = pd.to_numeric(out[col], errors="coerce")
-            if coerced.notna().sum() >= max(1, int(0.3 * len(out))):
+            # Values that do not parse are lost, so numbers must be the majority
+            if coerced.notna().sum() > 0.5 * out[col].notna().sum():
                 out[col] = coerced
     return out
 
