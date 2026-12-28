@@ -9,6 +9,11 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 
+def is_flag_column(s: pd.Series) -> bool:
+    """True/False or 0/1 column: a rare value is information, not an outlier."""
+    return bool(pd.to_numeric(s, errors="coerce").dropna().isin([0, 1]).all())
+
+
 def _coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     for col in out.columns:
@@ -43,7 +48,8 @@ def _fill_missing(df: pd.DataFrame) -> pd.DataFrame:
 def _drop_outlier_rows(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     numeric_cols: List[str] = [
-        c for c in out.columns if pd.api.types.is_numeric_dtype(out[c])
+        c for c in out.columns
+        if pd.api.types.is_numeric_dtype(out[c]) and not is_flag_column(out[c])
     ]
     if not numeric_cols or len(out) < 2:
         return out

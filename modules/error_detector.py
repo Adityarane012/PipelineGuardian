@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
+from modules.repair_engine import is_flag_column
+
 
 def _numeric_coerced_series(s: pd.Series) -> pd.Series:
     return pd.to_numeric(s, errors="coerce")
@@ -106,6 +108,8 @@ def _detect_errors_core(df: pd.DataFrame) -> Dict[str, Any]:
             coerced = _numeric_coerced_series(df[c])
             if coerced.notna().sum() >= max(1, int(0.5 * len(df))):
                 numeric_cols.append(str(c))
+
+    numeric_cols = [c for c in numeric_cols if not is_flag_column(df[c])]
 
     outlier_mask = _outlier_row_mask(df, numeric_cols)
     outlier_rows = int(outlier_mask.sum())

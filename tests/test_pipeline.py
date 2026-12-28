@@ -34,6 +34,13 @@ class Coercion(unittest.TestCase):
         clean = repair_dataset(pd.DataFrame({"code": codes, "n": range(8)}))
         self.assertEqual(list(clean["code"]), codes)
 
+class Outliers(unittest.TestCase):
+    def test_rare_flag_values_are_not_outliers(self):
+        for yes, no in ((True, False), (1, 0)):
+            df = pd.DataFrame({"v": range(40), "flag": [yes] * 2 + [no] * 38})
+            self.assertEqual(detect_errors(df)["outliers"]["rows_flagged"], 0)
+            self.assertEqual(int(repair_dataset(df)["flag"].sum()), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
